@@ -1,0 +1,118 @@
+# DayFlow — Architecture & Engineering Constitution (.cursorrules)
+# Read this file BEFORE modifying any Frontend, Backend, or Database code in DayFlow.
+
+## 1. TECH STACK & MONOREPO ARCHITECTURE
+DayFlow is a modular, production-grade Fullstack Monorepo organized into three decoupled layers:
+
+- **`/frontend` (Client UI & State):**
+  - **Framework:** React 19 + Vite 6 + TypeScript (Strict Mode).
+  - **Styling:** Tailwind CSS v4 (`@tailwindcss/vite`, `@custom-variant dark (&:where(.dark, .dark *));`) + semantic glass classes in `src/index.css`.
+  - **State Management:** Zustand (`useDayFlowStore.ts` for schedules/tasks/Navi chat; `useAuthStore.ts` for JWT auth & user preferences/categories).
+  - **Animation:** Framer Motion (spring physics, scoped `<LayoutGroup id={useId()}>` shared layouts) + Lucide React icons.
+  - **Routing & Splitting:** React Router v7 with `React.lazy` + `<Suspense fallback={<PageSkeleton />}>` for secondary routes (`/login`, `/profile`).
+
+- **`/backend` (REST API & AI Orchestration):**
+  - **Runtime:** Node.js + Express 5 + TypeScript (`src/controllers`, `src/services`, `src/routes`, `src/middleware`).
+  - **Database Driver:** `pg` Connection Pool (`src/config/db.ts`), parameterized SQL queries only (zero string-concatenated SQL).
+  - **Authentication:** Stateless JWT (`Bearer` token via `authMiddleware.ts`) + `bcryptjs` password hashing.
+  - **AI Engine ("Navi"):** OpenAI-compatible SDK (`naviService.ts`) paired with deterministic, zero-latency offline fallbacks (`naviFallback.ts`) so the app functions 100% reliably even without an API key or network.
+
+- **`/database` (Persistence & Seed):**
+  - **Engine:** PostgreSQL 16 (Docker Compose mapped to `5433:5432` to avoid local Postgres port collisions).
+  - **Schema (`init-scripts/01-init.sql`):**
+    - `users`: Stores credentials + `preferences` JSONB (`categories` with custom colors, icons, and `aiTemplate` blueprints).
+    - `schedules`: Daily container per `(user_id, target_date)`.
+    - `tasks`: Supports both one-off tasks (`recurrence_rule = 'none'`) and infinite weekly recurring series (`recurrence_rule = 'weekly'`, `start_date`, `end_date`).
+    - `task_exceptions`: Stores per-occurrence overrides (`is_deleted`, `is_completed`, `modified_title`, `modified_start_time`, `modified_duration`, `modified_ai_details`).
+
+---
+
+## 2. DESIGN LANGUAGE: SERENE LIQUID GLASSMORPHISM
+Every UI component must adhere strictly to the **VisionOS / iOS Serene Natural Liquid Glass** aesthetic:
+
+1. **Serene Natural Landscape Background:**
+   - Light Mode: Soft water & mist radial gradient (`from-teal-50 via-emerald-50/50 to-blue-50`).
+   - Dark Mode: Deep ocean & forest radial gradient (`from-teal-950 via-emerald-900/40 to-[#050B14]`).
+   - Vibrant Accents: Exclusively **Cyan / Teal / Emerald / Sky** (`teal-400`, `emerald-500`, `cyan-500`). Avoid harsh neon or jarring warm/amber defaults for system chrome.
+
+2. **Liquid Glass Surfaces & Specular Borders:**
+   - Never use flat opaque gray/slate cards. Use translucent frosted glass (`.glass-panel`, `.glass-card`, `.glass-ghost`) with ultra-soft `rounded-3xl` (`24px`) geometry.
+   - Depth comes from hairline specular borders (`border-white/50 dark:border-white/10`) and subtle inner highlights (`inset 0 1px 1px rgba(255,255,255,0.45)`), **never** harsh dark drop shadows.
+
+3. **Zero-Color Hover Rule (CRITICAL):**
+   - **FORBIDDEN on `TaskCard` & glass list surfaces:** `hover:bg-*`, mouse-tracking spotlight gradients, or bright neon hover glows.
+   - **REQUIRED Pure Glass Hover:** Keep the glass background opacity 100% unchanged on hover; apply only calm physical feedback (`sm:hover:scale-[1.01]`, subtle border clarity `hover:border-white/50 dark:hover:border-white/20`, `transition-transform duration-300 ease-out`).
+
+4. **High-Contrast Typography:**
+   - Primary text on glass MUST be crisp matte black (`text-slate-950`) in Light Mode and pure white (`dark:text-white`) in Dark Mode. Never use low-contrast washed-out gray text on translucent surfaces.
+
+5. **Mobile Breathing Room:**
+   - Maintain `mx-4` horizontal breathing room on mobile cards and keep `MobileBottomNav` floating (`left-4 right-4 bottom-4 rounded-3xl`).
+
+---
+
+## 3. MOBILE-FIRST & GPU PERFORMANCE RULES (STRICT)
+Scrolling through 20+ tasks on mobile must maintain a locked **60–120 FPS** without thermal throttling or frame drops:
+
+1. **Responsive Glassmorphism (Graceful Degradation):**
+   - **FORBIDDEN:** Applying `backdrop-filter: blur(...)` (`backdrop-blur-*`) to repeating scroll list items (`TaskCard`, pills inside cards, inline skeletons) on mobile viewports (`< 640px` / below `sm`).
+   - **REQUIRED on Mobile (`< sm`):** Degrade `.glass-card` to high-clarity semi-opaque surfaces (`bg-white/80 dark:bg-black/60`) with specular borders and **zero** `backdrop-blur`. Restore `sm:backdrop-blur-xl` and `sm:bg-white/40 dark:sm:bg-black/40` only at `sm:` (`>= 640px`) and above.
+   - **Sticky Exception:** `backdrop-blur-2xl` on mobile is reserved **exclusively** for fixed/sticky chrome (`Header.tsx`, `MobileBottomNav.tsx`, active modal/chat overlays) promoted to their own GPU layer (`transform-gpu`).
+
+2. **Hardware Acceleration & Layer Promotion:**
+   - `.glass-card` and animated indicators (`.liquid-glass-pill`) MUST carry `transform-gpu` (`translate3d(0,0,0)`), `backface-visibility: hidden`, and `will-change-transform`.
+   - Disable continuous `filter: blur(120px)` keyframe animations and `background-attachment: fixed` on small mobile viewports (`< 640px`); scope them to `sm:` and above.
+
+3. **Animation & CSS Transition Discipline:**
+   - **STRICTLY FORBIDDEN:** Generic `transition-all` on list items, tabs, or interactive pills (causes layout/paint thrashing).
+   - **ALLOWED:** Animate ONLY compositor-friendly properties (`transform` and `opacity`), plus lightweight `border-color` where needed.
+   - **Framer Motion Lists:**
+     - Always use `layout="position"` (never bare `layout`) on `TaskCard` so sibling cards do not recompute scale/box-model matrices when a card expands or toggles.
+     - Always wrap components containing `layoutId` inside a `<LayoutGroup id={useId()}>` when Desktop (`hidden lg:grid`) and Mobile (`lg:hidden`) trees coexist in the DOM.
+     - Keep `TaskCard` wrapped in `React.memo` with `useCallback`-stabilized handlers in `TimelineList` so periodic clock ticks (`now`) do not re-render unchanged cards.
+
+---
+
+## 4. AI INTEGRATION PHILOSOPHY: "MANUAL-FIRST, AI-COPILOT"
+Navi is an intelligent **Copilot, never a Dictator**:
+
+1. **Manual-First Structured Forms (`DynamicBlueprintForm.tsx`):**
+   - Each user Category defines an `aiTemplate` Blueprint (`'checklist' | 'workout' | 'diet' | 'pomodoro' | 'custom'`) and optional `customPrompt`.
+   - When creating or editing a task (`TaskModal.tsx` or inline `NaviExpansionPanel.tsx`), users MUST always see structured, human-editable inputs matching that Category's Blueprint (add/delete checklist rows, workout sets/reps table, nutrition macros/ingredients, or markdown notes).
+
+2. **On-Demand AI Generation Only:**
+   - Never overwrite user-entered `ai_details` automatically.
+   - Trigger AI generation ONLY when:
+     1. The user explicitly clicks **"🪄 Nhờ Navi điền giúp"** (`POST /api/navi/generate-preview`), which populates the form state so the user can review and edit before saving; OR
+     2. The user leaves details completely empty upon creation, in which case `scheduleService` supplies a non-destructive Blueprint default/suggestion; OR
+     3. The user clicks **"Đổi gợi ý"** (`POST /api/tasks/:id/regenerate`) on a specific card.
+
+3. **Non-Blocking Floating Chat (`FloatingNavi.tsx`):**
+   - Opening Navi Chat must float cleanly above the workspace without a full-screen blocking backdrop, keeping `backdrop-blur-xl` directly on the outer `motion.div` (without `will-change: transform` on an ancestor that would break browser backdrop root sampling).
+
+---
+
+## 5. DATA INTEGRITY: HISTORY-PRESERVING SPLIT RECURRENCE
+Recurring schedules (`recurrence_rule = 'weekly'`) MUST follow **Google Calendar-style Split Recurrence** (`scheduleService.ts`). **NEVER mutate or erase historical past occurrences** when a user edits or deletes a recurring task today or in the future:
+
+1. **Virtual Expansion on Read (`GET /api/tasks?startDate=...&endDate=...`):**
+   - Recurring tasks have `start_date` and nullable `end_date` (`NULL` = infinite).
+   - Occurrences are projected dynamically for matching weekdays within `[start_date, end_date]` and merged with `task_exceptions` keyed by `(task_id, exception_date)`.
+
+2. **Scope `this_event_only` (Single Occurrence):**
+   - **Complete / Edit / Delete:** Upsert a row in `task_exceptions` for `(task_id, occurrence_date)` (`is_completed`, `is_deleted`, `modified_*`, `modified_ai_details`). The master `tasks` row and all past/future occurrences remain untouched.
+
+3. **Scope `this_and_future` (Split Series):**
+   - **Edit from date `D`:**
+     - If `D <= task.start_date`, update the `tasks` record in place (and clean future overrides if applicable).
+     - If `D > task.start_date`, **close the old series** by setting `end_date = D - 1 day` on the original `tasks` row (preserving 100% of history prior to `D`), and **insert a new `tasks` row** starting at `start_date = D` with the updated fields.
+   - **Delete from date `D`:**
+     - Set `end_date = D - 1 day` on the master `tasks` row (never hard-delete the row if `D > start_date`, so past history stays intact).
+
+---
+
+## 6. CODE QUALITY & MAINTENANCE CHECKLIST
+- **Zero Placeholders:** Never commit `// TODO`, stubbed handlers, or mock-only UI paths.
+- **Type Safety:** Keep Frontend (`frontend/src/types/index.ts`) and Backend DTOs strictly aligned; run `npm run build` (`tsc -b && vite build` / `tsc`) after changes to guarantee zero type or CSS errors.
+- **Express 5 Compatibility:** Normalize route params (`const id = String(req.params.id);`) and wrap async controllers cleanly.
+- **Localization:** User-facing UI copy, toasts, and Navi responses default to natural, concise **Vietnamese**.

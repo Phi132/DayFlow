@@ -1,0 +1,17 @@
+{
+  "name": "DayFlow — Trợ lý lịch trình AI Navi",
+  "short_name": "DayFlow",
+  "description": "Trợ lý lịch trình cá nhân thông minh tích hợp AI Navi",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0B1120",
+  "theme_color": "#6366F1",
+  "icons": [
+    {
+      "src": "/navi-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

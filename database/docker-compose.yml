@@ -1,0 +1,24 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: dayflow_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-dayflow_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dayflow_secret_2026}
+      POSTGRES_DB: ${POSTGRES_DB:-dayflow}
+      TZ: Asia/Ho_Chi_Minh
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - dayflow_pgdata:/var/lib/postgresql/data
+      - ./init-scripts:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-dayflow_user} -d ${POSTGRES_DB:-dayflow}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  dayflow_pgdata:
+    driver: local
